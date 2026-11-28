@@ -10,6 +10,10 @@ const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
 // Connect to Turso using the variables we will set in Render
+console.log("--- DB DEBUG ---");
+console.log("URL:", process.env.TURSO_DATABASE_URL);
+console.log("TOKEN LENGTH:", process.env.TURSO_AUTH_TOKEN ? process.env.TURSO_AUTH_TOKEN.length : "MISSING");
+
 const db = createClient({
   url: process.env.TURSO_DATABASE_URL,
   authToken: process.env.TURSO_AUTH_TOKEN,
