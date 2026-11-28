@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Old School Adventure</title>
+<style>
+  body{margin:0;overflow:hidden;font-family:'Trebuchet MS',sans-serif;background:#000;color:#ffb000}
+  #game{position:fixed;inset:0}
+  #auth{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 25%,#3a2410,#0a0704 72%)}
+  #auth h1{margin:0;font-size:44px;color:#ffcf5c;text-shadow:0 0 18px #b06f00,0 3px 0 #000;letter-spacing:3px}
+  #auth h2{margin:-8px 0 8px;font-size:12px;color:#c9a15a;letter-spacing:2px}
+  #auth input{width:260px;padding:10px;font-size:14px;text-align:center;background:#1b1208;border:2px solid #6b4a1c;color:#ffcf5c;border-radius:4px;outline:none}
+  #auth button{padding:10px 24px;font-size:13px;font-weight:700;background:linear-gradient(#8a5a18,#5c3a0d);border:2px solid #c9952f;color:#ffe9a8;border-radius:4px;cursor:pointer}
+  #auth button:hover{background:linear-gradient(#a86e1e,#74480f)}
+  #err{color:#ff7070;font-size:12px;min-height:16px}
+  #chat{position:fixed;left:10px;bottom:10px;width:420px;height:140px;padding:6px 8px;background:linear-gradient(#3d2a12,#241708);border:2px solid #6b4a1c;border-radius:5px;display:none;flex-direction:column;font-size:12px;z-index:10}
+  #chatlog{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+  #chatlog div{text-shadow:1px 1px 0 #000;margin:1px 0;word-wrap:break-word}
+  #chatin{display:none;margin-top:4px;width:100%;background:#1b1208;border:1px solid #6b4a1c;color:#ffcf5c;padding:4px;font-size:12px;outline:none;font-family:inherit}
+  #logout{position:fixed;top:10px;left:50%;transform:translateX(-50%);padding:6px 16px;background:#241708;border:2px solid #6b4a1c;color:#c9a15a;border-radius:4px;cursor:pointer;font-size:11px;z-index:10;display:none}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="auth">
+  <h1>OLD SCHOOL</h1>
+  <h2>A D V E N T U R E</h2>
+  <div id="err"></div>
+  <input id="user" placeholder="Username">
+  <input id="pass" type="password" placeholder="Password">
+  <div style="display:flex;gap:8px">
+    <button id="btnLogin">Log in</button>
+    <button id="btnReg">Create account</button>
+  </div>
+</div>
+<div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="80" placeholder="Press Enter to chat..."></div>
+<div id="logout">Log out</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+let token = localStorage.getItem('osa_token');
+let socket = null;
+let started = false;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ccbe8);
+scene.fog = new THREE.Fog(0x9ccbe8, 40, 100);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+$('#game').appendChild(renderer.domElement);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x54682f, 1));
+const sun = new THREE.DirectionalLight(0xfff0cc, 1);
+sun.position.set(20, 40, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 120),
+  new THREE.MeshStandardMaterial({ color: 0x5c9440, roughness: 1 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+for (let i = 0; i < 30; i++) {
+  const t = new THREE.Mesh(
+    new THREE.ConeGeometry(0.8, 2.5, 6),
+    new THREE.MeshStandardMaterial({ color: 0x2f7a34, flatShading: true })
+  );
+  t.position.set((Math.random()-0.5)*100, 1.25, (Math.random()-0.5)*100);
+  t.castShadow = true;
+  scene.add(t);
+}
+
+function makeHumanoid(color) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, flatShading: true });
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.4), mat);
+  torso.position.y = 1.1; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), mat);
+  head.position.y = 1.7; head.castShadow = true; g.add(head);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.2), mat);
+  legL.position.set(-0.15, 0.35, 0); legL.castShadow = true; g.add(legL);
+  const legR = legL.clone(); legR.position.x = 0.15; g.add(legR);
+  return g;
+}
+
+const player = makeHumanoid(0x3a6ea8);
+scene.add(player);
+const target = new THREE.Vector2(0, 0);
+let playerFace = 0;
+
+const remotes = new Map();
+function addRemote(id, username, x, z, face) {
+  if (remotes.has(id)) return;
+  const m = makeHumanoid(0x8a3a3a);
+  m.position.set(x, 0, z);
+  m.rotation.y = face || 0;
+  scene.add(m);
+  remotes.set(id, { mesh: m, username, tx: x, tz: z, face: face || 0 });
+}
+
+const cam = { yaw: Math.PI, pitch: 0.6, dist: 12 };
+let dragging = false, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button === 0) { dragging = true; lastX = e.clientX; lastY = e.clientY; }
+});
+addEventListener('mousemove', e => {
+  if (!dragging) return;
+  cam.yaw -= (e.clientX - lastX) * 0.006;
+  cam.pitch = Math.max(0.15, Math.min(1.3, cam.pitch + (e.clientY - lastY) * 0.005));
+  lastX = e.clientX; lastY = e.clientY;
+});
+addEventListener('mouseup', () => dragging = false);
+
+const ray = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+renderer.domElement.addEventListener('click', e => {
+  if (!started) return;
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const pt = new THREE.Vector3();
+  if (ray.ray.intersectPlane(plane, pt)) target.set(pt.x, pt.z);
+});
+
+function chatLog(msg) {
+  const log = $('#chatlog');
+  const d = document.createElement('div');
+  d.innerHTML = msg;
+  log.appendChild(d);
+  while (log.children.length > 8) log.removeChild(log.firstChild);
+}
+
+const chatIn = $('#chatin');
+addEventListener('keydown', e => {
+  if (!started) return;
+  if (e.key === 'Enter' && document.activeElement !== chatIn) {
+    e.preventDefault();
+    chatIn.style.display = 'block';
+    chatIn.focus();
+  }
+});
+chatIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const msg = chatIn.value.trim();
+    if (msg && socket) socket.emit('chat', msg);
+    chatIn.value = ''; chatIn.style.display = 'none'; chatIn.blur();
+    e.preventDefault();
+  }
+  if (e.key === 'Escape') {
+    chatIn.value = ''; chatIn.style.display = 'none'; chatIn.blur();
+  }
+  e.stopPropagation();
+});
+
+async function doAuth(url) {
+  const username = $('#user').value.trim();
+  const password = $('#pass').value;
+  $('#err').textContent = '';
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Failed');
+    token = data.token;
+    localStorage.setItem('osa_token', token);
+    enterGame();
+  } catch (e) { $('#err').textContent = e.message; }
+}
+$('#btnLogin').onclick = () => doAuth('/api/login');
+$('#btnReg').onclick = () => doAuth('/api/register');
+$('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth('/api/login'); });
+$('#logout').onclick = () => { localStorage.removeItem('osa_token'); location.reload(); };
+
+async function enterGame() {
+  $('#auth').style.display = 'none';
+  $('#chat').style.display = 'flex';
+  $('#logout').style.display = 'block';
+  started = true;
+  try {
+    const r = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (r.ok) {
+      const me = await r.json();
+      if (me.save) {
+        player.position.set(me.save.x || 0, 0, me.save.z || 0);
+        target.set(player.position.x, player.position.z);
+        chatLog('<span style="color:#8f8">Welcome back, ' + me.username + '!</span>');
+      } else {
+        chatLog('<span style="color:#ffcf5c">Welcome, ' + me.username + '!</span>');
+      }
+    }
+  } catch {}
+  socket = io({ auth: { token } });
+  socket.on('world', ({ players }) => {
+    players.forEach(p => {
+      if (p.id !== socket.id) addRemote(p.id, p.username, p.x, p.z, p.face);
+    });
+  });
+  socket.on('join', p => {
+    if (p.id !== socket.id) {
+      addRemote(p.id, p.username, p.x, p.z, p.face);
+      chatLog('<span style="color:#8a7448">' + p.username + ' joined.</span>');
+    }
+  });
+  socket.on('leave', ({ id }) => {
+    const r = remotes.get(id);
+    if (r) {
+      chatLog('<span style="color:#8a7448">' + r.username + ' left.</span>');
+      scene.remove(r.mesh);
+      remotes.delete(id);
+    }
+  });
+  socket.on('move', ({ id, x, z, face }) => {
+    const r = remotes.get(id);
+    if (r) { r.tx = x; r.tz = z; r.face = face; }
+  });
+  socket.on('chat', ({ username, msg }) => {
+    chatLog('<span style="color:#7fc4ff">[' + username + ']</span> ' + msg);
+  });
+  socket.on('disconnect', () => chatLog('<span style="color:#ff6b6b">Disconnected.</span>'));
+}
+
+let lastSend = 0, lastAutoSave = 0;
+function update(dt) {
+  if (!started) return;
+  const dx = target.x - player.position.x;
+  const dz = target.y - player.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d > 0.1) {
+    const step = Math.min(d, 4 * dt);
+    player.position.x += (dx/d) * step;
+    player.position.z += (dz/d) * step;
+    playerFace = Math.atan2(dx, dz);
+    player.rotation.y = playerFace;
+  }
+  const cx = player.position.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  const cy = 1.5 + Math.sin(cam.pitch) * cam.dist;
+  const cz = player.position.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 8));
+  camera.lookAt(player.position.x, 1.2, player.position.z);
+  remotes.forEach(r => {
+    r.mesh.position.x += (r.tx - r.mesh.position.x) * Math.min(1, dt * 12);
+    r.mesh.position.z += (r.tz - r.mesh.position.z) * Math.min(1, dt * 12);
+    r.mesh.rotation.y = r.face;
+  });
+  const now = performance.now();
+  if (socket && socket.connected && now - lastSend > 66) {
+    socket.emit('move', { x: player.position.x, z: player.position.z, face: playerFace });
+    lastSend = now;
+  }
+  if (now - lastAutoSave > 10000) {
+    lastAutoSave = now;
+    saveGame();
+  }
+}
+
+async function saveGame() {
+  if (!token || !started) return;
+  try {
+    await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ x: player.position.x, z: player.position.z, updated: Date.now() })
+    });
+  } catch {}
+}
+
+let lastT = performance.now();
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  renderer.render(scene, camera);
+}
+loop();
+
+if (token) enterGame();
+})();
+</script>
+</body>
+</html>
