@@ -1,0 +1,5 @@
+node_modules/
+saves.db
+saves.db-shm
+saves.db-wal
+.env
