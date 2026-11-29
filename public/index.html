@@ -1616,15 +1616,14 @@ function applySave(d) {
   P.name = d.name || 'Adventurer';
   P.x = d.x || 0;
   P.z = d.z || 16;
-  P.hp = d.hp;
+  P.hp = d.hp || 10;
   P.run = d.run ?? 100;
 
-  // Handle saves from the older test version safely
   P.skills = d.skills || {};
   SKILL_LIST.forEach(s => {
     if (!P.skills[s]) P.skills[s] = { xp: 0 };
   });
-  if (!P.skills.hitpoints.xp) P.skills.hitpoints.xp = xpForLevel(10);
+  if (!P.skills.hitpoints) P.skills.hitpoints = { xp: xpForLevel(10) };
 
   P.inv = d.inv || new Array(28).fill(null);
   P.equip = d.equip || { weapon: null, head: null, body: null, legs: null, ammo: null };
@@ -1633,7 +1632,7 @@ function applySave(d) {
   P.kills = d.kills || {};
   P.look = d.look || { skin: 0xe8b98a, shirt: 0x3a6ea8, legs: 0x33405a, hair: 0x6b4a2a };
   P.cls = d.cls || 'warrior';
-  P.tutorial = d.tutorial ?? -1; // Skips the tutorial for existing accounts
+  P.tutorial = d.tutorial ?? -1;
 }
 function finishCreation() {
   P.name = pendingName || 'Adventurer'; P.look = { ...chosenLook }; P.cls = chosenClass;
