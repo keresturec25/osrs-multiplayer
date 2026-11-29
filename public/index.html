@@ -1613,10 +1613,27 @@ $('#authPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(
 $('#logout').onclick = async () => { await saveGame(); localStorage.removeItem('osa_token'); location.reload(); };
 
 function applySave(d) {
-  P.name = d.name; P.x = d.x || 0; P.z = d.z || 16; P.hp = d.hp; P.run = d.run ?? 100;
-  P.skills = d.skills; P.inv = d.inv; P.equip = d.equip; P.quests = d.quests || {};
-  P.slayerTask = d.slayerTask || null; P.kills = d.kills || {}; P.look = d.look || P.look;
-  P.cls = d.cls || 'warrior'; P.tutorial = d.tutorial ?? -1;
+  P.name = d.name || 'Adventurer';
+  P.x = d.x || 0;
+  P.z = d.z || 16;
+  P.hp = d.hp;
+  P.run = d.run ?? 100;
+
+  // Handle saves from the older test version safely
+  P.skills = d.skills || {};
+  SKILL_LIST.forEach(s => {
+    if (!P.skills[s]) P.skills[s] = { xp: 0 };
+  });
+  if (!P.skills.hitpoints.xp) P.skills.hitpoints.xp = xpForLevel(10);
+
+  P.inv = d.inv || new Array(28).fill(null);
+  P.equip = d.equip || { weapon: null, head: null, body: null, legs: null, ammo: null };
+  P.quests = d.quests || {};
+  P.slayerTask = d.slayerTask || null;
+  P.kills = d.kills || {};
+  P.look = d.look || { skin: 0xe8b98a, shirt: 0x3a6ea8, legs: 0x33405a, hair: 0x6b4a2a };
+  P.cls = d.cls || 'warrior';
+  P.tutorial = d.tutorial ?? -1; // Skips the tutorial for existing accounts
 }
 function finishCreation() {
   P.name = pendingName || 'Adventurer'; P.look = { ...chosenLook }; P.cls = chosenClass;
