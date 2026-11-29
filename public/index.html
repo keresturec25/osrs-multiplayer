@@ -1643,10 +1643,34 @@ function finishCreation() {
   beginGame(); saveGame();
 }
 function beginGame() {
-  P.maxHp = lv('hitpoints'); P.hp = Math.min(P.hp || P.maxHp, P.maxHp);
-  P.maxPrayer = Math.max(1, lv('prayer')); P.prayer = P.maxPrayer;
-  $('#auth').style.display = 'none'; $('#hud').style.display = 'block'; started = true;
-  buildPlayer(); renderTab(); refreshHud(); drawMinimap(); connectMultiplayer();
+  // Safety checks to prevent crashes
+  if (!P.skills) P.skills = {};
+  SKILL_LIST.forEach(s => {
+    if (!P.skills[s]) P.skills[s] = { xp: 0 };
+  });
+  if (!P.skills.hitpoints) P.skills.hitpoints = { xp: xpForLevel(10) };
+  if (!P.look) P.look = { skin: 0xe8b98a, shirt: 0x3a6ea8, legs: 0x33405a, hair: 0x6b4a2a };
+
+  P.maxHp = lv('hitpoints'); 
+  P.hp = Math.min(P.hp || P.maxHp, P.maxHp);
+  P.maxPrayer = Math.max(1, lv('prayer')); 
+  P.prayer = P.maxPrayer;
+
+  const authEl = $('#auth');
+  const creatorEl = $('#creator');
+  const hudEl = $('#hud');
+
+  if (authEl) authEl.style.display = 'none';
+  if (creatorEl) creatorEl.style.display = 'none';
+  if (hudEl) hudEl.style.display = 'block';
+
+  started = true;
+
+  buildPlayer(); 
+  renderTab(); 
+  refreshHud(); 
+  drawMinimap(); 
+  connectMultiplayer();
   chat('<span style="color:#ffcf5c">Welcome, ' + P.name + '!</span>');
   showTut();
 }
