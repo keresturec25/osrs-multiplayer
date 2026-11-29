@@ -177,10 +177,9 @@ canvas{display:block}#game{position:fixed;inset:0}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-
-  <script>
+<script>
 /* ================================================================
-   OLD SCHOOL ADVENTURE — ENGINE & TERRAIN (PART 2)
+   OLD SCHOOL ADVENTURE — COMPLETE SINGLE FILE
    ================================================================ */
 if(typeof THREE==='undefined'){
   document.body.innerHTML='<h2 style="color:#f66;padding:40px">Three.js failed to load.</h2>';
@@ -210,6 +209,7 @@ function levelForXp(xp){ let l = 1; while (l < 99 && xp >= xpForLevel(l+1)) l++;
 const SKILL_LIST = ['attack','strength','defence','hitpoints','range','prayer','magic','runecraft','mining','smithing','woodcutting','fishing','cooking','firemaking','fletching','slayer'];
 const SKILL_NAMES = {attack:'Attack',strength:'Strength',defence:'Defence',hitpoints:'Hitpoints',range:'Ranged',prayer:'Prayer',magic:'Magic',runecraft:'Runecraft',mining:'Mining',smithing:'Smithing',woodcutting:'Woodcutting',fishing:'Fishing',cooking:'Cooking',firemaking:'Firemaking',fletching:'Fletching',slayer:'Slayer'};
 
+/* ===================== ITEMS & MONSTERS ===================== */
 const ITEMS = {
   coins:{n:'Coins',ex:'Lovely money!',icon:'🪙',stack:true,price:1}, bones:{n:'Bones',ex:'Bones are for burying.',icon:'🦴',price:1}, feathers:{n:'Feathers',ex:'A bundle of feathers.',icon:'🪶',price:2,stack:true}, logs:{n:'Logs',ex:'A number of wooden logs.',icon:'🪵',price:4}, oak_logs:{n:'Oak logs',ex:'Logs cut from an oak tree.',icon:'🪵',price:20}, knife:{n:'Knife',ex:'A small knife for fletching.',icon:'🔪',price:6}, tinderbox:{n:'Tinderbox',ex:'Useful for lighting fires.',icon:'🔥',price:3}, hammer:{n:'Hammer',ex:'Used for smithing.',icon:'🔨',price:13}, bowstring:{n:'Bowstring',ex:'A strong, waxed string.',icon:'🧵',price:10}, shortbow_u:{n:'Shortbow (u)',ex:'An unstrung shortbow.',icon:'🏹',price:30}, shortbow:{n:'Shortbow',ex:'A small, flexible bow.',icon:'🏹',slot:'weapon',ranged:true,speed:3,reach:7,price:50}, bronze_arrow:{n:'Bronze arrows',ex:'Arrows with bronze tips.',icon:'➶',slot:'ammo',stack:true,price:1,rstr:7}, air_rune:{n:'Air rune',ex:'One of the four basic runes.',icon:'🌀',stack:true,price:4}, mind_rune:{n:'Mind rune',ex:'Used for basic combat spells.',icon:'🔮',stack:true,price:3}, rune_essence:{n:'Rune essence',ex:'Used to craft runes.',icon:'🪨',price:5}, staff_of_air:{n:'Staff of air',ex:'A magical staff of air.',icon:'🪄',slot:'weapon',magic:true,speed:5,reach:8,price:300}, bronze_sword:{n:'Bronze sword',ex:'A decent sword.',icon:'⚔️',slot:'weapon',atk:4,str:3,speed:4,reach:1.7,price:26}, iron_sword:{n:'Iron sword',ex:'A sturdy iron sword.',icon:'⚔️',slot:'weapon',atk:8,str:6,speed:4,reach:1.7,price:91}, bronze_full_helm:{n:'Bronze full helm',ex:'A bronze helmet.',icon:'🪖',slot:'head',def:4,price:24}, bronze_platebody:{n:'Bronze platebody',ex:'A bronze breastplate.',icon:'🛡️',slot:'body',def:12,price:80}, bronze_platelegs:{n:'Bronze platelegs',ex:'Bronze leg armour.',icon:'👖',slot:'legs',def:8,price:60}, iron_full_helm:{n:'Iron full helm',ex:'An iron helmet.',icon:'🪖',slot:'head',def:8,price:100}, iron_platebody:{n:'Iron platebody',ex:'An iron breastplate.',icon:'🛡️',slot:'body',def:20,price:320}, iron_platelegs:{n:'Iron platelegs',ex:'Iron leg armour.',icon:'👖',slot:'legs',def:14,price:240}, leather_body:{n:'Leather body',ex:'A light leather body.',icon:'🥋',slot:'body',def:6,price:40}, shrimp:{n:'Shrimp',ex:'A tasty little shrimp.',icon:'🍤',heal:3,price:5}, raw_shrimp:{n:'Raw shrimp',ex:'I should cook this.',icon:'🐟',price:3}, trout:{n:'Trout',ex:'A nicely cooked trout.',icon:'🐠',heal:7,price:14}, raw_trout:{n:'Raw trout',ex:'I should cook this.',icon:'🐟',price:9}, burnt_shrimp:{n:'Burnt shrimp',ex:'Oops.',icon:'⬛',price:1}, bread:{n:'Bread',ex:'A nice piece of bread.',icon:'🥖',heal:5,price:12}, copper_ore:{n:'Copper ore',ex:'A lump of copper ore.',icon:'🪨',price:3}, tin_ore:{n:'Tin ore',ex:'A lump of tin ore.',icon:'🪨',price:3}, iron_ore:{n:'Iron ore',ex:'A lump of iron ore.',icon:'🪨',price:17}, bronze_bar:{n:'Bronze bar',ex:'A bar of bronze.',icon:'🧱',price:8}, iron_bar:{n:'Iron bar',ex:'A bar of iron.',icon:'🧱',price:28}, fishing_net:{n:'Small fishing net',ex:'A net for catching small fish.',icon:'🎣',tool:'net',price:5}, bronze_axe:{n:'Bronze axe',ex:'A woodcutting axe.',icon:'🪓',tool:'axe',wc:1,price:16}, iron_axe:{n:'Iron axe',ex:'A sturdy woodcutting axe.',icon:'🪓',tool:'axe',wc:10,price:56}, bronze_pickaxe:{n:'Bronze pickaxe',ex:'A mining pickaxe.',icon:'⛏️',tool:'pickaxe',price:16}, iron_pickaxe:{n:'Iron pickaxe',ex:'A sturdy mining pickaxe.',icon:'⛏️',tool:'pickaxe',price:56}
 };
@@ -259,19 +259,14 @@ const blocked = new Uint8Array(GS * GS);
 const gi = (cx, cz) => cx + cz * GS;
 
 function getTerrainHeight(x, z) {
-  // Create rolling hills using sine waves
   let h = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 6;
   h += Math.sin(x * 0.08 + 1) * Math.cos(z * 0.08) * 2;
   h += Math.sin(x * 0.15) * 1.5;
-  
-  // Flatten the starting village area
   if (Math.abs(x) < 45 && z > -30 && z < 25) {
     const dist = Math.hypot(x, z);
     if (dist < 35) h *= Math.max(0, (dist - 15) / 20);
   }
-  // Flatten the river
   if (z > 10 && z < 50) h = 0;
-  
   return h;
 }
 
@@ -287,7 +282,6 @@ function blockRect(x, z, w, d) {
   for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) if (cx >= 0 && cx < GS && cz >= 0 && cz < GS) blocked[gi(cx,cz)] = 1;
 }
 
-// Ground Geometry
 const groundGeo = new THREE.PlaneGeometry(GS, GS, 128, 128);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
@@ -308,7 +302,6 @@ const grassTex = (function(){
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({map:grassTex, roughness:1}));
 ground.receiveShadow = true; scene.add(ground);
 
-// Water
 const waterTex = (function(){
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#2d6fa8'; g.fillRect(0,0,128,128);
@@ -318,9 +311,9 @@ const waterTex = (function(){
 const water = new THREE.Mesh(new THREE.PlaneGeometry(GS, 35), new THREE.MeshStandardMaterial({map:waterTex, transparent:true, opacity:0.85, roughness:0.2, metalness:0.4, color:0x74b8e0}));
 water.rotation.x = -Math.PI/2; water.position.set(0, 0.2, 30); scene.add(water);
 for (let cx = 0; cx < GS; cx++) for (let cz = Math.floor(12.5+HALF); cz <= Math.floor(47.5+HALF); cz++) blocked[gi(cx,cz)] = 1;
-for (let cx = Math.floor(-3+HALF); cx <= Math.floor(3+HALF); cx++) for (let cz = Math.floor(10+HALF); cz <= Math.floor(50+HALF); cz++) blocked[gi(cx,cz)] = 0; // bridge
+for (let cx = Math.floor(-3+HALF); cx <= Math.floor(3+HALF); cx++) for (let cz = Math.floor(10+HALF); cz <= Math.floor(50+HALF); cz++) blocked[gi(cx,cz)] = 0;
 
-const entities = [], npcs = [], monsters = [], remotePlayers = new Map(), sprites = [];
+const entities = [], npcs = [], monsters = [], remotePlayers = new Map();
 
 /* ===================== UPGRADED OSRS MODELS ===================== */
 function makeHumanoid(o={}) {
@@ -330,108 +323,82 @@ function makeHumanoid(o={}) {
   const mSh = new THREE.MeshStandardMaterial({color:shirt, flatShading:true, roughness:.9});
   const mL = new THREE.MeshStandardMaterial({color:legs, flatShading:true, roughness:.9});
   const mH = new THREE.MeshStandardMaterial({color:hair, flatShading:true, roughness:.9});
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.8, 8), mSh);
-  torso.position.y = 1.15; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 8), mS);
-  head.position.y = 1.8; head.scale.set(1, 1.1, 1); head.castShadow = true; g.add(head);
-  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 6, 0, Math.PI*2, 0, Math.PI/2), mH);
-  hairM.position.y = 1.85; hairM.scale.set(1.05, 0.8, 1.1); hairM.castShadow = true; g.add(hairM);
-  
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.8, 8), mSh); torso.position.y = 1.15; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 8), mS); head.position.y = 1.8; head.scale.set(1, 1.1, 1); head.castShadow = true; g.add(head);
+  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 6, 0, Math.PI*2, 0, Math.PI/2), mH); hairM.position.y = 1.85; hairM.scale.set(1.05, 0.8, 1.1); hairM.castShadow = true; g.add(hairM);
   const armGeo = new THREE.CylinderGeometry(0.09, 0.07, 0.7, 6);
   const armL = new THREE.Mesh(armGeo, mS); armL.position.set(-0.4, 1.15, 0); armL.castShadow = true; g.add(armL);
   const armR = new THREE.Mesh(armGeo, mS); armR.position.set(0.4, 1.15, 0); armR.castShadow = true; g.add(armR);
-
   const legGeo = new THREE.CylinderGeometry(0.12, 0.1, 0.75, 6);
   const legL = new THREE.Mesh(legGeo, mL); legL.position.set(-0.16, 0.38, 0); legL.castShadow = true; g.add(legL);
   const legR = new THREE.Mesh(legGeo, mL); legR.position.set(0.16, 0.38, 0); legR.castShadow = true; g.add(legR);
-
-  g.scale.setScalar(scale);
-  g.userData.parts = {armL,armR,legL,legR,torso,head};
-  return g;
+  g.scale.setScalar(scale); g.userData.parts = {armL,armR,legL,legR,torso,head}; return g;
 }
 
 function makeTree(x, z, big) {
-  const g = new THREE.Group();
-  const h = big ? R(4.5,6) : R(3,4.5);
-  const yOffset = getTerrainHeight(x, z);
-  
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.4,h*0.6,7), new THREE.MeshStandardMaterial({color:0x5a3a1a, flatShading:true, roughness:1}));
-  trunk.position.y = h*0.3; trunk.castShadow = true; g.add(trunk);
-  
-  // Branches
-  for (let b = 0; b < 3; b++) {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.15, h*0.4, 5), new THREE.MeshStandardMaterial({color:0x5a3a1a, flatShading:true}));
-    br.position.y = h*0.5 + R(0, h*0.2);
-    br.rotation.z = R(-0.8, 0.8); br.rotation.x = R(-0.8, 0.8); br.rotation.y = R(0, 6.28);
-    g.add(br);
-  }
-
-  const leafCol = [0x2f7a34,0x3a8a3c,0x276a2c,0x459a45][RI(0,3)];
-  const leafMat = new THREE.MeshStandardMaterial({color:leafCol, flatShading:true, roughness:1});
+  const g = new THREE.Group(); const h = big ? R(4.5,6) : R(3,4.5); const yOffset = getTerrainHeight(x, z);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.4,h*0.6,7), new THREE.MeshStandardMaterial({color:0x5a3a1a, flatShading:true, roughness:1})); trunk.position.y = h*0.3; trunk.castShadow = true; g.add(trunk);
+  for (let b = 0; b < 3; b++) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.15, h*0.4, 5), new THREE.MeshStandardMaterial({color:0x5a3a1a, flatShading:true})); br.position.y = h*0.5 + R(0, h*0.2); br.rotation.z = R(-0.8, 0.8); br.rotation.x = R(-0.8, 0.8); br.rotation.y = R(0, 6.28); g.add(br); }
+  const leafCol = [0x2f7a34,0x3a8a3c,0x276a2c,0x459a45][RI(0,3)]; const leafMat = new THREE.MeshStandardMaterial({color:leafCol, flatShading:true, roughness:1});
   const layers = big ? 4 : 3;
-  for (let i = 0; i < layers; i++) {
-    const r = (big ? 1.8 : 1.4) * (1 - i*0.15);
-    const cone = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), leafMat);
-    cone.position.set(R(-0.3,0.3), h*0.65 + i*h*0.16, R(-0.3,0.3));
-    cone.rotation.set(R(0,3), R(0,3), R(0,3));
-    cone.castShadow = true; g.add(cone);
-  }
-  g.position.set(x, yOffset, z); g.rotation.y = R(0, 6.28); scene.add(g);
-  blockCircle(x, z, big ? 0.8 : 0.6);
-  return {mesh:g, type:big?'oak':'normal'};
+  for (let i = 0; i < layers; i++) { const r = (big ? 1.8 : 1.4) * (1 - i*0.15); const cone = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), leafMat); cone.position.set(R(-0.3,0.3), h*0.65 + i*h*0.16, R(-0.3,0.3)); cone.rotation.set(R(0,3), R(0,3), R(0,3)); cone.castShadow = true; g.add(cone); }
+  g.position.set(x, yOffset, z); g.rotation.y = R(0, 6.28); scene.add(g); blockCircle(x, z, big ? 0.8 : 0.6); return {mesh:g, type:big?'oak':'normal'};
 }
 
 function makeRock(x, z) {
-  const g = new THREE.Group();
-  const yOffset = getTerrainHeight(x, z);
-  const col = [0x8a8a8a,0x767676,0x9a9a96][RI(0,2)];
-  const m = new THREE.MeshStandardMaterial({color:col, flatShading:true, roughness:1});
-  const r = R(0.8, 1.3);
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), m);
-  rock.position.y = r*0.7; rock.rotation.set(R(0,3), R(0,3), R(0,3)); rock.castShadow = true; g.add(rock);
+  const g = new THREE.Group(); const yOffset = getTerrainHeight(x, z); const col = [0x8a8a8a,0x767676,0x9a9a96][RI(0,2)]; const m = new THREE.MeshStandardMaterial({color:col, flatShading:true, roughness:1}); const r = R(0.8, 1.3);
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), m); rock.position.y = r*0.7; rock.rotation.set(R(0,3), R(0,3), R(0,3)); rock.castShadow = true; g.add(rock);
   const veinMat = new THREE.MeshStandardMaterial({color:0xb87333, flatShading:true});
-  for (let i = 0; i < 5; i++) {
-    const v = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), veinMat);
-    v.position.set(R(-r*.6,r*.6), r*0.7 + R(-.2,.3), R(-r*.6,r*.6)); g.add(v);
-  }
-  g.position.set(x, yOffset, z); scene.add(g);
-  blockCircle(x, z, r*0.85);
-  return g;
+  for (let i = 0; i < 5; i++) { const v = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), veinMat); v.position.set(R(-r*.6,r*.6), r*0.7 + R(-.2,.3), R(-r*.6,r*.6)); g.add(v); }
+  g.position.set(x, yOffset, z); scene.add(g); blockCircle(x, z, r*0.85); return g;
 }
 
 function makeBuilding(x, z, w, d, h, wallCol, roofCol, doorSide) {
-  const g = new THREE.Group();
-  const yOffset = getTerrainHeight(x, z);
-  
+  const g = new THREE.Group(); const yOffset = getTerrainHeight(x, z);
   const wallMat = new THREE.MeshStandardMaterial({color:wallCol, flatShading:true, roughness:.95});
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-  body.position.y = h/2; body.castShadow = true; body.receiveShadow = true; g.add(body);
-  
-  // Wooden frame for that OSRS look
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat); body.position.y = h/2; body.castShadow = true; body.receiveShadow = true; g.add(body);
   const beamMat = new THREE.MeshStandardMaterial({color:0x4a2f14, roughness:1});
   const beam1 = new THREE.Mesh(new THREE.BoxGeometry(w+0.2, 0.3, d+0.2), beamMat); beam1.position.y = h; g.add(beam1);
   const beam2 = new THREE.Mesh(new THREE.BoxGeometry(w+0.2, 0.3, d+0.2), beamMat); beam2.position.y = 0.15; g.add(beam2);
-
   const roofMat = new THREE.MeshStandardMaterial({color:roofCol, flatShading:true, roughness:.9});
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.85, h*0.8, 4), roofMat);
-  roof.position.y = h + h*0.4; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
-  
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.85, h*0.8, 4), roofMat); roof.position.y = h + h*0.4; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
   const doorMat = new THREE.MeshStandardMaterial({color:0x3a1f0a, roughness:1});
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.16), doorMat);
-  const dz = doorSide === 'south' ? d/2 + 0.02 : -d/2 - 0.02;
-  door.position.set(0, 1.0, dz); g.add(door);
-  
-  g.position.set(x, yOffset, z); scene.add(g);
-  blockRect(x, z, w+0.6, d+0.6);
-  return g;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.16), doorMat); const dz = doorSide === 'south' ? d/2 + 0.02 : -d/2 - 0.02; door.position.set(0, 1.0, dz); g.add(door);
+  g.position.set(x, yOffset, z); scene.add(g); blockRect(x, z, w+0.6, d+0.6); return g;
 }
 
-    /* ================================================================
-   GAME LOGIC, COMBAT, MULTIPLAYER (PART 3)
-   ================================================================ */
+/* ===================== HEALTH BARS & HITSPLATS ===================== */
+function createHealthBar(entity, width=1.2) {
+  const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 16;
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(width, width * 0.25, 1); sprite.position.y = 2.4;
+  entity.mesh.add(sprite); entity.hpBar = { canvas, ctx: canvas.getContext('2d'), tex };
+  updateHealthBar(entity);
+}
+function updateHealthBar(entity) {
+  if (!entity.hpBar) return;
+  const { ctx, tex } = entity.hpBar; const w = 64, h = 16;
+  ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#333'; ctx.fillRect(2, 2, w-4, h-4);
+  const pct = Math.max(0, entity.hp / entity.maxHp);
+  ctx.fillStyle = pct > 0.5 ? '#44ff44' : pct > 0.25 ? '#ffff44' : '#ff4444';
+  ctx.fillRect(2, 2, (w-4) * pct, h-4); tex.needsUpdate = true;
+}
+function showHitSplat(entity, damage, isPlayer=false) {
+  const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+  const ctx = canvas.getContext('2d'); ctx.font = 'bold 48px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = isPlayer ? '#ff4444' : '#ffffff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 6;
+  const text = damage > 0 ? damage.toString() : '0'; ctx.strokeText(text, 32, 32); ctx.fillText(text, 32, 32);
+  const tex = new THREE.CanvasTexture(canvas); const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat); sprite.scale.set(1.5, 1.5, 1); sprite.position.copy(entity.mesh.position); sprite.position.y += 2.5;
+  scene.add(sprite); const startT = performance.now();
+  const anim = () => { const elapsed = (performance.now() - startT) / 1000; if (elapsed > 1.0) { scene.remove(sprite); return; } sprite.position.y += 0.02; sprite.material.opacity = 1 - Math.pow(elapsed, 2); requestAnimationFrame(anim); };
+  anim();
+}
 
-// World Generation
+/* ===================== WORLD GENERATION ===================== */
 makeBuilding(-16, 4, 12, 10, 4.5, 0xc8b48a, 0x8a3d2a, 'south');
 makeBuilding(16, 4, 12, 10, 4.5, 0xc8b48a, 0x2a5a8a, 'south');
 makeBuilding(16, -12, 12, 10, 4.5, 0xc8b48a, 0x8a6a2a, 'south');
@@ -441,54 +408,29 @@ makeBuilding(40, -6, 10, 8, 4.0, 0xbfae86, 0x7a4a2a, 'south');
 
 for (let x = -HALF; x < HALF; x += 4) {
   for (let z = -HALF; z < HALF; z += 4) {
-    if (Math.abs(x) < 50 && z > -35 && z < 25) continue; 
-    if (z > 5 && z < 55) continue; 
-    
+    if (Math.abs(x) < 50 && z > -35 && z < 25) continue; if (z > 5 && z < 55) continue; 
     const rand = seededRandom(x, z);
-    if (rand < 0.15) {
-      const px = x + seededRandom(x+1, z)*4, pz = z + seededRandom(x, z+1)*4;
-      if (dist2({x:px,z:pz}, {x:0,z:0}) > 55) {
-        const t = makeTree(px, pz, seededRandom(px, pz) > 0.6);
-        entities.push({kind:'tree',x:px,z:pz,r:1.2,name:t.type==='oak'?'Oak':'Tree',examine:'A leafy tree.',mesh:t.mesh,wood:t.type,depleted:false});
-      }
-    }
-    if (rand > 0.15 && rand < 0.20) {
-      const px = x + seededRandom(x+2, z)*4, pz = z + seededRandom(x, z+2)*4;
-      if (dist2({x:px,z:pz}, {x:0,z:0}) > 55) {
-        const mesh = makeRock(px, pz);
-        entities.push({kind:'rock',x:px,z:pz,r:1.3,name:'Rocks',examine:'Mineral veins.',mesh,depleted:false});
-      }
-    }
+    if (rand < 0.15) { const px = x + seededRandom(x+1, z)*4, pz = z + seededRandom(x, z+1)*4; if (dist2({x:px,z:pz}, {x:0,z:0}) > 55) { const t = makeTree(px, pz, seededRandom(px, pz) > 0.6); entities.push({kind:'tree',x:px,z:pz,r:1.2,name:t.type==='oak'?'Oak':'Tree',examine:'A leafy tree.',mesh:t.mesh,wood:t.type,depleted:false}); } }
+    if (rand > 0.15 && rand < 0.20) { const px = x + seededRandom(x+2, z)*4, pz = z + seededRandom(x, z+2)*4; if (dist2({x:px,z:pz}, {x:0,z:0}) > 55) { const mesh = makeRock(px, pz); entities.push({kind:'rock',x:px,z:pz,r:1.3,name:'Rocks',examine:'Mineral veins.',mesh,depleted:false}); } }
   }
 }
 
 [[-26,13],[-16,13],[-6,13],[8,13],[20,13],[32,13]].forEach(([x,z]) => {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9,0.09,6,20), new THREE.MeshStandardMaterial({color:0x9fe8ff, emissive:0x2f7fa0, emissiveIntensity:.8, transparent:true, opacity:.85}));
-  ring.rotation.x = -Math.PI/2; ring.position.y = 0.12; g.add(ring);
-  const ripple = new THREE.Mesh(new THREE.TorusGeometry(1.4,0.04,6,24), new THREE.MeshBasicMaterial({color:0xbff0ff, transparent:true, opacity:.5}));
-  ripple.rotation.x = -Math.PI/2; ripple.position.y = 0.12; g.add(ripple);
-  g.position.set(x, 0, z); scene.add(g);
-  entities.push({kind:'fishspot',x,z,r:1.6,name:'Fishing spot',examine:'A school of fish.',mesh:g,ring,ripple});
+  const g = new THREE.Group(); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9,0.09,6,20), new THREE.MeshStandardMaterial({color:0x9fe8ff, emissive:0x2f7fa0, emissiveIntensity:.8, transparent:true, opacity:.85})); ring.rotation.x = -Math.PI/2; ring.position.y = 0.12; g.add(ring);
+  const ripple = new THREE.Mesh(new THREE.TorusGeometry(1.4,0.04,6,24), new THREE.MeshBasicMaterial({color:0xbff0ff, transparent:true, opacity:.5})); ripple.rotation.x = -Math.PI/2; ripple.position.y = 0.12; g.add(ripple);
+  g.position.set(x, 0, z); scene.add(g); entities.push({kind:'fishspot',x,z,r:1.6,name:'Fishing spot',examine:'A school of fish.',mesh:g,ring,ripple});
 });
 
 function makeStatic(name, x, z, color, r) {
   const g = new THREE.Group(); const yOff = getTerrainHeight(x, z);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*0.7, r, r*1.5, 8), new THREE.MeshStandardMaterial({color, flatShading:true}));
-  base.position.y = r*0.75; base.castShadow = true; g.add(base);
-  g.position.set(x, yOff, z); scene.add(g); blockCircle(x, z, r);
-  entities.push({kind:'furnace',x,z,r:r+0.8,name,examine:'A '+name+'.',mesh:g});
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*0.7, r, r*1.5, 8), new THREE.MeshStandardMaterial({color, flatShading:true})); base.position.y = r*0.75; base.castShadow = true; g.add(base);
+  g.position.set(x, yOff, z); scene.add(g); blockCircle(x, z, r); entities.push({kind:'furnace',x,z,r:r+0.8,name,examine:'A '+name+'.',mesh:g});
 }
-makeStatic('Furnace', 30, -8, 0x6a6a6a, 1.5);
-makeStatic('Anvil', 34, -4, 0x4a4a4a, 1.0);
-makeStatic('Cooking range', -32, -4, 0x8a8a8a, 1.2);
-makeStatic('Runecrafting altar', -40, -32, 0x8a8ea0, 2.2);
+makeStatic('Furnace', 30, -8, 0x6a6a6a, 1.5); makeStatic('Anvil', 34, -4, 0x4a4a4a, 1.0); makeStatic('Cooking range', -32, -4, 0x8a8a8a, 1.2); makeStatic('Runecrafting altar', -40, -32, 0x8a8ea0, 2.2);
 
-const crate = new THREE.Group(); const cy = getTerrainHeight(-4, 14);
-const b = new THREE.Mesh(new THREE.BoxGeometry(1.4,1.0,1.4), new THREE.MeshStandardMaterial({color:0x8a6a3a, flatShading:true}));
-b.position.y = 0.5; b.castShadow = true; crate.add(b); crate.position.set(-4, cy, 14); scene.add(crate); blockCircle(-4, 14, 0.9);
-entities.push({kind:'crate',x:-4,z:14,r:1.4,name:'Supply crate',examine:'Adventuring supplies.',mesh:crate});
+const crate = new THREE.Group(); const cy = getTerrainHeight(-4, 14); const b = new THREE.Mesh(new THREE.BoxGeometry(1.4,1.0,1.4), new THREE.MeshStandardMaterial({color:0x8a6a3a, flatShading:true})); b.position.y = 0.5; b.castShadow = true; crate.add(b); crate.position.set(-4, cy, 14); scene.add(crate); blockCircle(-4, 14, 0.9); entities.push({kind:'crate',x:-4,z:14,r:1.4,name:'Supply crate',examine:'Adventuring supplies.',mesh:crate});
 
+/* ===================== GAME STATE & LOGIC ===================== */
 let pendingName = null;
 const P = { name:'',x:0,z:16,face:0,hp:10,maxHp:10,prayer:1,maxPrayer:1,run:100,running:false,path:[],moving:false,action:null,pending:null,target:null,attackTimer:0,style:'accurate',inv:new Array(28).fill(null),equip:{weapon:null,head:null,body:null,legs:null,ammo:null},skills:{},quests:{},slayerTask:null,kills:{},selected:null,look:{skin:0xe8b98a,shirt:0x3a6ea8,legs:0x33405a,hair:0x6b4a2a},cls:'warrior',tutorial:-1,walked:0 };
 SKILL_LIST.forEach(s => P.skills[s] = {xp:0}); P.skills.hitpoints.xp = xpForLevel(10);
@@ -508,11 +450,10 @@ function removeItem(id, qty = 1) { let need = qty; for (let i = 0; i < P.inv.len
 function combatLevel() { const a = lv('attack'), s = lv('strength'), d = lv('defence'), h = lv('hitpoints'), r = lv('range'), p = lv('prayer'), m = lv('magic'); return Math.floor(0.25*(d+h+Math.floor(p/2)) + Math.max(0.325*(a+s), 0.325*Math.floor(r*1.5), 0.325*Math.floor(m*1.5))); }
 function gearBonus() { let atk = 0, str = 0, def = 0, rstr = 0; for (const k in P.equip) { const id = P.equip[k]; if (!id) continue; const it = ITEMS[id]; if (it) { atk += it.atk||0; str += it.str||0; def += it.def||0; rstr += it.rstr||0; } } return {atk,str,def,rstr}; }
 
-/* ===================== PATHFINDING & TERRAIN MOVEMENT ===================== */
 function findPath(sx, sz, tx, tz) {
   const S = GS, sX = Math.floor(sx + HALF), sZ = Math.floor(sz + HALF);
   let tX = Math.floor(tx + HALF), tZ = Math.floor(tz + HALF);
-  if (!blocked[gi(sX, sZ)]) { /* empty */ } else return null;
+  if (!blocked[gi(sX, sZ)]) { } else return null;
   if (blocked[gi(tX, tZ)]) {
     let best = null, bd = 1e9;
     for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) {
@@ -543,11 +484,7 @@ function findPath(sx, sz, tx, tz) {
   }
   return null;
 }
-function walkTo(x, z, cb) {
-  const p = findPath(P.x, P.z, x, z);
-  if (!p || p.length === 0) { P.path=[]; P.moving=false; return false; }
-  P.path = p.slice(1); P.moving = P.path.length > 0; P.pending = cb || null; P.action = null; return true;
-}
+function walkTo(x, z, cb) { const p = findPath(P.x, P.z, x, z); if (!p || p.length === 0) { P.path=[]; P.moving=false; return false; } P.path = p.slice(1); P.moving = P.path.length > 0; P.pending = cb || null; P.action = null; return true; }
 function updateMovement(dt) {
   if (!P.moving || P.path.length === 0) { if (P.pending) { const cb = P.pending; P.pending = null; cb(); } return; }
   const speed = (P.running && P.run > 0) ? 6.4 : 3.3; let remaining = speed * dt;
@@ -561,7 +498,6 @@ function updateMovement(dt) {
   if (P.path.length === 0) { P.moving = false; if (P.pending) { const cb = P.pending; P.pending = null; cb(); } }
 }
 
-/* ===================== COMBAT & TICK ===================== */
 function attackTarget(m) { if (m.hp <= 0) return; P.target = m; walkTo(m.x, m.z, () => { P.target = m; chat('You attack the ' + m.name.toLowerCase() + '.'); }); }
 function weaponOf() { return P.equip.weapon ? ITEMS[P.equip.weapon] : null; }
 function attackRange() { const w = weaponOf(); if (w && w.ranged) return 7; if (w && w.magic) return 8; return 1.9; }
@@ -611,7 +547,6 @@ function gameTick() {
   if (tick % 20 === 0) saveGame(); if (tick % 6 === 0) drawMinimap(); refreshHud();
 }
 
-/* ===================== NPCs & MONSTERS ===================== */
 function spawnNPC(cfg) { const g = makeHumanoid(cfg.look || {}); const y = getTerrainHeight(cfg.x, cfg.z); g.position.set(cfg.x, y, cfg.z); scene.add(g); const npc = {kind:'npc',name:cfg.name,x:cfg.x,z:cfg.z,home:{x:cfg.x,z:cfg.z},r:1.0,examine:cfg.examine||'A villager.',mesh:g,radius:cfg.radius??7,wanderTimer:R(1,4),path:[],speed:1.5,dialog:cfg.dialog,shop:cfg.shop,quest:cfg.quest,face:0}; npcs.push(npc); entities.push(npc); return npc; }
 spawnNPC({name:'Banker',x:-16,z:12,radius:0,examine:'A friendly banker.',look:{shirt:0x2a4a8a,legs:0x1a2a4a,hair:0x3a2a1a},dialog:{start:"Welcome!",options:[{label:"I'd like my starting supplies.",fn:()=>giveStarterKit()},{label:"Just passing through.",fn:()=>closeDialog()}]}});
 spawnNPC({name:'Shop keeper',x:16,z:12,radius:0,examine:'He sells weapons.',look:{shirt:0x8a3a2a,legs:0x3a2a1a,hair:0x8a6a2a},shop:['bronze_sword','iron_sword','shortbow','bronze_arrow','staff_of_air','air_rune','mind_rune','bronze_arrow']});
@@ -635,7 +570,6 @@ for (let i = 0; i < 20; i++) spawnMonster('goblin', R(-40,40), R(70,90));
 for (let i = 0; i < 20; i++) spawnMonster('skeleton', R(-60,-30), R(50,90));
 for (let i = 0; i < 20; i++) spawnMonster('zombie', R(30,60), R(50,90));
 
-/* ===================== MULTIPLAYER & RENDER LOOP ===================== */
 function connectMultiplayer() {
   socket = io({ auth: { token: authToken } });
   socket.on('world', ({ players }) => players.forEach(p => { if (p.id !== socket.id) addRemote(p); }));
@@ -659,14 +593,12 @@ function renderLoop() {
     npcs.forEach(n => { const moving = moveEntity(n, dt); n.mesh.position.set(n.x, getTerrainHeight(n.x, n.z), n.z); if (n.face !== undefined) n.mesh.rotation.y = n.face; animateHumanoid(n.mesh, moving, now/1000 + n.x); });
     monsters.forEach(m => { const moving = moveEntity(m, dt); m.mesh.position.set(m.x, getTerrainHeight(m.x, m.z), m.z); if (m.face !== undefined) m.mesh.rotation.y = m.face; animateHumanoid(m.mesh, moving, now/1000 + m.z); });
     updateRemotePlayers(dt); maybeSendMove();
-    
     cam.target.lerp(new THREE.Vector3(P.x, getTerrainHeight(P.x, P.z) + 1.2, P.z), Math.min(1, dt*7));
     const cx = cam.target.x + Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist;
     const cy = cam.target.y + Math.sin(cam.pitch)*cam.dist;
     const cz = cam.target.z + Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist;
     camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt*9));
     camera.lookAt(cam.target);
-    
     waterTex.offset.x = (waterTex.offset.x + dt*0.012) % 1; waterTex.offset.y = (waterTex.offset.y + dt*0.006) % 1;
     entities.forEach(e => { if (e.kind === 'fishspot') { e.ring.scale.setScalar(1 + Math.sin(now/500 + e.x)*0.08); e.ripple.scale.setScalar(1 + Math.sin(now/700 + e.x)*0.16); e.ripple.material.opacity = 0.3 + Math.abs(Math.sin(now/600 + e.x))*0.3; } });
   }
@@ -715,7 +647,7 @@ function buildSwatches() { for (const k in SWATCHES) { const box = $('#sw' + k[0
 function refreshPreviewMesh() { if (!pvScene) return; if (pvMesh) pvScene.remove(pvMesh); pvMesh = makeHumanoid({skin: chosenLook.skin, shirt: chosenLook.shirt, legs: chosenLook.legs, hair: chosenLook.hair}); pvScene.add(pvMesh); }
 function openCreator() { $('#auth').style.display = 'none'; $('#creator').style.display = 'flex'; if (!pvR) { pvR = new THREE.WebGLRenderer({antialias:true, alpha:true}); pvR.setSize(220, 280); pvR.setPixelRatio(Math.min(devicePixelRatio, 2)); const cv = $('#preview'); cv.replaceWith(pvR.domElement); pvR.domElement.id = 'preview'; pvR.domElement.style.width = '220px'; pvR.domElement.style.height = '280px'; pvScene = new THREE.Scene(); pvCam = new THREE.PerspectiveCamera(34, 220/280, 0.1, 50); pvCam.position.set(0, 1.55, 4.2); pvCam.lookAt(0, 1.05, 0); pvScene.add(new THREE.HemisphereLight(0xcfe2ff, 0x54682f, 1.15)); const dl = new THREE.DirectionalLight(0xfff0cc, 1.15); dl.position.set(2, 4, 3); pvScene.add(dl); const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.16, 20), new THREE.MeshStandardMaterial({color:0x4a6a2f, roughness:1})); disc.position.y = -0.08; pvScene.add(disc); const loop = () => { if ($('#creator').style.display !== 'flex') { pvRAF = 0; return; } if (pvMesh) pvMesh.rotation.y += 0.012; pvR.render(pvScene, pvCam); pvRAF = requestAnimationFrame(loop); }; loop(); } refreshPreviewMesh(); buildSwatches(); }
 $('#btnEnter').onclick = () => { if (pvRAF) { cancelAnimationFrame(pvRAF); pvRAF = 0; } $('#creator').style.display = 'none'; finishCreation(); };
-async function doAuth(url) { const username = $('#authUser').value.trim(), password = $('#authPass').value; $('#authErr').textContent = ''; try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Failed'); authToken = data.token; localStorage.setItem('osa_token', authToken); if (url === '/api/register') { pendingName = data.username; initAudio(); openCreator(); } else { const me = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + authToken } }); const md = await me.json(); if (md.save) applySave(md.save); beginGame(); } } catch (e) { $('#authErr').textContent = e.message; } }
+async function doAuth(url) { const username = $('#authUser').value.trim(), password = $('#authPass').value; $('#authErr').textContent = ''; try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Failed'); authToken = data.token; localStorage.setItem('osa_token', authToken); if (url === '/api/register') { pendingName = data.username; initAudio(); openCreator(); } else { const me = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + authToken } }); const md = await me.json(); if (md.save) applySave(md.save); beginGame(); } } catch (e) { console.error(e); $('#authErr').textContent = e.message; } }
 $('#btnLogin').onclick = () => doAuth('/api/login'); $('#btnRegister').onclick = () => doAuth('/api/register'); $('#authPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth('/api/login'); }); $('#logout').onclick = async () => { await saveGame(); localStorage.removeItem('osa_token'); location.reload(); };
 function applySave(d) { P.name = d.name || 'Adventurer'; P.x = d.x || 0; P.z = d.z || 16; P.hp = d.hp || 10; P.run = d.run ?? 100; P.skills = d.skills || {}; SKILL_LIST.forEach(s => { if (!P.skills[s]) P.skills[s] = { xp: 0 }; }); if (!P.skills.hitpoints) P.skills.hitpoints = { xp: xpForLevel(10) }; P.inv = d.inv || new Array(28).fill(null); P.equip = d.equip || { weapon: null, head: null, body: null, legs: null, ammo: null }; P.quests = d.quests || {}; P.slayerTask = d.slayerTask || null; P.kills = d.kills || {}; P.look = d.look || { skin: 0xe8b98a, shirt: 0x3a6ea8, legs: 0x33405a, hair: 0x6b4a2a }; P.cls = d.cls || 'warrior'; P.tutorial = d.tutorial ?? -1; }
 function finishCreation() { P.name = pendingName || 'Adventurer'; P.look = { ...chosenLook }; P.cls = chosenClass; P.x = 0; P.z = 16; SKILL_LIST.forEach(s => P.skills[s] = { xp: 0 }); P.skills.hitpoints.xp = xpForLevel(10); P.inv = new Array(28).fill(null); P.equip = { weapon: null, head: null, body: null, legs: null, ammo: null }; P.quests = {}; P.kills = {}; P.slayerTask = null; P.tutorial = 0; P.walked = 0; P.run = 100; beginGame(); saveGame(); }
